@@ -175,8 +175,12 @@ export async function buildBundle({
     );
     if (old) {
       try {
-        await copyFile(path.join(previous.dir, old.file), path.join(outDir, old.file));
-        entries.push({ ...details, encryptedSize: old.encryptedSize, file: old.file });
+        // Keep names that are already random; rename anything that could reveal
+        // the app (e.g. files published by an older version of this tool).
+        const keep = /^files\/[0-9a-f]{16}\.acx$/.test(old.file);
+        const file = keep ? old.file : `files/${randomName()}.acx`;
+        await copyFile(path.join(previous.dir, old.file), path.join(outDir, file));
+        entries.push({ ...details, encryptedSize: old.encryptedSize, file });
         console.log(`Reused ${app.slug} ${app.version}`);
         continue;
       } catch {

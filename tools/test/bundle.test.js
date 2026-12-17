@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -219,4 +219,35 @@ test('an older bundle with an inline app list can still be reused', async () => 
   );
   const previous = await loadPrevious(dir, CODE);
   assert.equal(previous.apps[0].file, 'files/old.acx');
+});
+
+test('reusing a file with a revealing name renames it to a random one', async () => {
+  const { makeVerifier, randomBytes, toBase64, encryptBytes } = await import('../../acx.js');
+  const prev = await tmp('legacy-names-');
+  await mkdir(path.join(prev, 'files'));
+  const salt = randomBytes(16);
+  const cipher = await encryptBytes(Buffer.from('APK-DATA'), CODE, FAST);
+  await writeFile(path.join(prev, 'files/activex-notes-1.0.0.acx'), cipher);
+  await writeFile(
+    path.join(prev, 'manifest.json'),
+    JSON.stringify({
+      schema: 1,
+      kdf: { iterations: 1000 },
+      verify: { salt: toBase64(salt), hash: await makeVerifier(CODE, salt, 1000) },
+      apps: [{ slug: 'activex-notes', version: '1.0.0', file: 'files/activex-notes-1.0.0.acx', encryptedSize: cipher.length }],
+    }),
+  );
+
+  const out = await tmp('renamed-');
+  const previous = await loadPrevious(prev, CODE);
+  const { catalog } = await buildBundle({
+    code: CODE,
+    outDir: out,
+    previous,
+    source: memorySource([{ slug: 'activex-notes', version: '1.0.0', name: 'n.apk', bytes: Buffer.from('APK-DATA') }]),
+    ...FAST,
+  });
+  assert.match(catalog.apps[0].file, /^files\/[0-9a-f]{16}\.acx$/);
+  assert.deepEqual(new Uint8Array(await readFile(path.join(out, catalog.apps[0].file))), cipher); // reused, not re-encrypted
+  assert.deepEqual(await readdir(path.join(out, 'files')), [path.basename(catalog.apps[0].file)]);
 });
