@@ -120,7 +120,7 @@ export async function buildBundle({
 
   const entries = [];
   for (const app of apps) {
-    const file = `files/${app.slug}-${app.version}.acx`;
+    const file = `files/${app.slug}-${app.version.replace(/[^A-Za-z0-9.-]/g, "-")}.acx`;
     const old = previous?.manifest.apps.find(
       (item) => item.slug === app.slug && item.version === app.version,
     );

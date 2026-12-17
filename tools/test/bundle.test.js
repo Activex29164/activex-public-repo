@@ -131,3 +131,18 @@ test('unchanged apps are reused only while the same code still opens them', asyn
   assert.equal(await loadPrevious(path.join(first, 'nope'), CODE), null);
   assert.equal(await loadPrevious(undefined, CODE), null);
 });
+
+test('build numbers in versions give URL-safe file names', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'plus-'));
+  const manifest = await buildBundle({
+    code: CODE,
+    outDir: dir,
+    source: memorySource([
+      { slug: 'microfinance', version: '0.1.0+33', name: 'm.apk', bytes: Buffer.from('x'.repeat(20)) },
+    ]),
+    ...FAST,
+  });
+  assert.equal(manifest.apps[0].version, '0.1.0+33');
+  assert.equal(manifest.apps[0].file, 'files/microfinance-0.1.0-33.acx');
+  assert.deepEqual(await openBundle(dir, manifest), Buffer.from('x'.repeat(20)));
+});

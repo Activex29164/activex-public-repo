@@ -20,23 +20,31 @@ export function parseTag(tag) {
   return { slug: tag.slice(0, index), version };
 }
 
-/** Numeric, segment-wise version compare. Ignores "-rc1" and "+build". */
+/**
+ * Numeric, segment-wise version compare. A "-rc1" style suffix is ignored and
+ * a "+build" number breaks ties (0.1.0+33 is newer than 0.1.0+32).
+ */
 export function compareVersions(a, b) {
-  const parts = (v) =>
-    v
-      .split(/[-+]/)[0]
-      .split('.')
-      .map((n) => Number.parseInt(n, 10) || 0);
-  const left = parts(a);
-  const right = parts(b);
-  const length = Math.max(left.length, right.length);
+  const split = (v) => {
+    const [main, build = '0'] = v.split('+');
+    return {
+      parts: main
+        .split('-')[0]
+        .split('.')
+        .map((n) => Number.parseInt(n, 10) || 0),
+      build: Number.parseInt(build, 10) || 0,
+    };
+  };
+  const left = split(a);
+  const right = split(b);
+  const length = Math.max(left.parts.length, right.parts.length);
   for (let i = 0; i < length; i++) {
-    const diff = (left[i] ?? 0) - (right[i] ?? 0);
+    const diff = (left.parts[i] ?? 0) - (right.parts[i] ?? 0);
     if (diff !== 0) {
       return diff > 0 ? 1 : -1;
     }
   }
-  return 0;
+  return Math.sign(left.build - right.build);
 }
 
 /**

@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tools/test/acx.test.js tools/test/bundle.test.js",
+    "test": "node --test tools/test/acx.test.js tools/test/bundle.test.js tools/test/releases.test.js",
     "gen-code": "node tools/gen-code.mjs"
   }
 }
