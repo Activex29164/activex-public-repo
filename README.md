@@ -9,4 +9,4 @@ keys.
 - `acx.js` – the encryption format, shared by the build tool and the browser
 - `tools/` – bundle builder and tests (`npm test`)
 - `Dockerfile` – run the builder locally
-- `.github/workflows/publish.yml` – builds and deploys the site
+- The site is built and pushed to the `site` branch by a workflow in the private repo

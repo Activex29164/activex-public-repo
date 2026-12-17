@@ -99,3 +99,35 @@ test('release picking ignores unknown slugs, drafts and non-APK assets', () => {
   ]);
   assert.deepEqual(picked, []);
 });
+
+test('unchanged apps are reused only while the same code still opens them', async () => {
+  const { loadPrevious } = await import('../bundle.mjs');
+  const first = await mkdtemp(path.join(tmpdir(), 'first-'));
+  const apk = Buffer.from('APK-v1-'.repeat(40));
+  const apps = [{ slug: 'activex-notes', version: '1.0.0', name: 'n.apk', bytes: apk }];
+  await buildBundle({ code: CODE, outDir: first, source: memorySource(apps), ...FAST });
+  const before = await readFile(path.join(first, 'files/activex-notes-1.0.0.acx'));
+
+  // Same code, same version: the exact same ciphertext is copied.
+  const previous = await loadPrevious(first, CODE);
+  assert.ok(previous);
+  const second = await mkdtemp(path.join(tmpdir(), 'second-'));
+  const manifest = await buildBundle({
+    code: CODE, outDir: second, source: memorySource(apps), previous, ...FAST,
+  });
+  assert.deepEqual(await readFile(path.join(second, 'files/activex-notes-1.0.0.acx')), before);
+  assert.equal(manifest.apps.length, 1);
+
+  // A new version is encrypted fresh; the old one is not carried over.
+  const third = await mkdtemp(path.join(tmpdir(), 'third-'));
+  const next = await buildBundle({
+    code: CODE, outDir: third, previous, ...FAST,
+    source: memorySource([{ ...apps[0], version: '1.1.0' }]),
+  });
+  assert.deepEqual(next.apps.map((a) => a.version), ['1.1.0']);
+
+  // After a code change nothing is reused.
+  assert.equal(await loadPrevious(first, 'a-completely-different-code-1'), null);
+  assert.equal(await loadPrevious(path.join(first, 'nope'), CODE), null);
+  assert.equal(await loadPrevious(undefined, CODE), null);
+});

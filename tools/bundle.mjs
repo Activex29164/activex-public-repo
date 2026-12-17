@@ -6,11 +6,12 @@
 //
 // --from-dir expects files named <slug>-<version>.apk (e.g. microfinance-1.2.0.apk).
 import { createReadStream } from 'node:fs';
-import { mkdir, open, readdir, stat, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, open, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_ITERATIONS,
+  checkCode,
   encryptStream,
   makeVerifier,
   randomBytes,
@@ -86,10 +87,27 @@ export function directorySource(dir) {
   };
 }
 
+/**
+ * Loads a previously published site so unchanged apps are copied instead of
+ * re-encrypted (keeps pushes small). Only reused when the same access code
+ * still opens it; after a code change everything is re-encrypted.
+ */
+export async function loadPrevious(dir, code) {
+  if (!dir) return null;
+  try {
+    const manifest = JSON.parse(await readFile(path.join(dir, 'manifest.json'), 'utf8'));
+    if (!(await checkCode(code, manifest.kdf, manifest.verify))) return null;
+    return { dir, manifest };
+  } catch {
+    return null;
+  }
+}
+
 export async function buildBundle({
   code,
   outDir,
   source,
+  previous = null,
   iterations = DEFAULT_ITERATIONS,
   chunkSize,
   now = new Date(),
@@ -103,6 +121,19 @@ export async function buildBundle({
   const entries = [];
   for (const app of apps) {
     const file = `files/${app.slug}-${app.version}.acx`;
+    const old = previous?.manifest.apps.find(
+      (item) => item.slug === app.slug && item.version === app.version,
+    );
+    if (old) {
+      try {
+        await copyFile(path.join(previous.dir, old.file), path.join(outDir, file));
+        entries.push({ ...old, file, size: app.size ?? old.size });
+        console.log(`Reused ${app.slug} ${app.version}`);
+        continue;
+      } catch {
+        // Missing file: fall through and encrypt again.
+      }
+    }
     const handle = await open(path.join(outDir, file), 'w');
     let written = 0;
     try {
@@ -154,7 +185,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     process.exit(2);
   }
   try {
-    const manifest = await buildBundle({ code: process.env.ACCESS_CODE, outDir, source });
+    const code = process.env.ACCESS_CODE;
+    const previous = await loadPrevious(arg('reuse'), code);
+    const manifest = await buildBundle({ code, outDir, source, previous });
     console.log(`Done: ${manifest.apps.length} app(s) in ${outDir}`);
   } catch (error) {
     console.error(`Error: ${error.message}`);
