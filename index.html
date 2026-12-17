@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Activex Apps</title>
   <meta name="description" content="Activex Android apps for personal use: store, expenses, notes, microfinance and humidity calculator.">
-  <meta name="robots" content="noindex">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src https://*.workers.dev; form-action https://*.workers.dev; base-uri 'none'">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -30,35 +32,35 @@
     <section aria-labelledby="apps">
       <h2 id="apps">Apps</h2>
       <ul class="grid">
-        <li class="card" style="--accent:#4f46e5">
+        <li class="card c-store">
           <img src="assets/activex-store.png" alt="" width="64" height="64">
           <h3>Activex Store</h3>
           <p>Private app catalog. Installs and updates the other apps, and shows when a newer version is ready.</p>
           <p class="meta" id="meta-activex-store">Locked</p>
           <button class="button" type="button" data-slug="activex-store" disabled>Locked</button>
         </li>
-        <li class="card" style="--accent:#d97706">
+        <li class="card c-expenses">
           <img src="assets/expenses.png" alt="" width="64" height="64">
           <h3>Activex Expenses</h3>
           <p>Track personal and shared spending, search entries, and export to CSV.</p>
           <p class="meta" id="meta-activex-expenses">Locked</p>
           <button class="button" type="button" data-slug="activex-expenses" disabled>Locked</button>
         </li>
-        <li class="card" style="--accent:#7c3aed">
+        <li class="card c-notes">
           <img src="assets/notes.png" alt="" width="64" height="64">
           <h3>Activex Notes</h3>
           <p>Notes with images, workspaces, search and pinning. Works offline and syncs when online.</p>
           <p class="meta" id="meta-activex-notes">Locked</p>
           <button class="button" type="button" data-slug="activex-notes" disabled>Locked</button>
         </li>
-        <li class="card" style="--accent:#0d9488">
+        <li class="card c-micro">
           <img src="assets/microfinance.png" alt="" width="64" height="64">
           <h3>Activex Microfinance</h3>
           <p>Offline-first lending ledger: clients, loan schedules, payments, receipts and reports.</p>
           <p class="meta" id="meta-microfinance">Locked</p>
           <button class="button" type="button" data-slug="microfinance" disabled>Locked</button>
         </li>
-        <li class="card" style="--accent:#0891b2">
+        <li class="card c-rh">
           <img src="assets/rh-calculator.png" alt="" width="64" height="64">
           <h3>RH Calculator</h3>
           <p>Relative humidity from dry and wet bulb readings, with pressure correction and labelled history.</p>
