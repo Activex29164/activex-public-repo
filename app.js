@@ -9,9 +9,9 @@ const buttons = [...document.querySelectorAll('[data-slug]')];
 let manifest = null;
 let code = ''; // kept in memory only, never stored or sent anywhere
 
-function setStatus(text, isError = false) {
+function setStatus(text, isError = false, ok = false) {
   statusEl.textContent = text;
-  statusEl.className = isError ? 'status error' : 'status';
+  statusEl.className = isError ? 'status error' : ok ? 'status ok' : 'status';
 }
 
 function formatSize(bytes) {
@@ -56,7 +56,7 @@ async function unlock(event) {
         meta.textContent = 'No build published yet';
       }
     }
-    setStatus('Unlocked. Files are decrypted on this device.');
+    setStatus('Unlocked. Files are decrypted on this device.', false, true);
   } catch {
     setStatus('Could not check the code in this browser.', true);
   } finally {
@@ -91,7 +91,7 @@ async function download(button) {
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
-    setStatus(`Saved ${app.slug}-${app.version}.apk`);
+    setStatus(`Saved ${app.slug}-${app.version}.apk`, false, true);
   } catch (error) {
     setStatus(error.message || 'Download failed.', true);
   } finally {
