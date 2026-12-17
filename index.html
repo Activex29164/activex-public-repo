@@ -16,13 +16,15 @@
 
   <main>
     <section class="notice" aria-labelledby="how">
-      <h2 id="how">How to get them</h2>
-      <ol>
-        <li>Sign in to GitHub in this browser. Downloads are private and need an authorised account.</li>
-        <li>Install <strong>Activex Store</strong> first.</li>
-        <li>Open the Store, enter your GitHub access token once in Settings, then install or update everything else from there.</li>
-      </ol>
-      <p class="muted">If a download link shows “404”, you are not signed in to an account with access.</p>
+      <h2 id="how">Download</h2>
+      <p>Enter your access code to unlock downloads. Install <strong>Activex Store</strong> first; it keeps the other apps up to date.</p>
+      <form id="unlock-form" class="unlock" autocomplete="off">
+        <label for="code" class="sr">Access code</label>
+        <input id="code" name="code" type="password" placeholder="Access code" autocomplete="off" required>
+        <button class="button" type="submit">Unlock</button>
+      </form>
+      <p id="unlock-status" class="status" role="status" aria-live="polite"></p>
+      <p class="muted">The code is checked by a small download service and is never stored in this page.</p>
     </section>
 
     <section aria-labelledby="apps">
@@ -32,31 +34,36 @@
           <img src="assets/activex-store.png" alt="" width="64" height="64">
           <h3>Activex Store</h3>
           <p>Private app catalog. Installs and updates the other apps, and shows when a newer version is ready.</p>
-          <a class="button" href="https://github.com/Activex29164/activex_android_applications/releases?q=activex-store-v">Get Store</a>
+          <p class="meta" id="meta-activex-store">Locked</p>
+          <button class="button" type="button" data-slug="activex-store" disabled>Locked</button>
         </li>
         <li class="card" style="--accent:#d97706">
           <img src="assets/expenses.png" alt="" width="64" height="64">
           <h3>Activex Expenses</h3>
           <p>Track personal and shared spending, search entries, and export to CSV.</p>
-          <a class="button" href="https://github.com/Activex29164/activex_android_applications/releases?q=activex-expenses-v">Get Expenses</a>
+          <p class="meta" id="meta-activex-expenses">Locked</p>
+          <button class="button" type="button" data-slug="activex-expenses" disabled>Locked</button>
         </li>
         <li class="card" style="--accent:#7c3aed">
           <img src="assets/notes.png" alt="" width="64" height="64">
           <h3>Activex Notes</h3>
           <p>Notes with images, workspaces, search and pinning. Works offline and syncs when online.</p>
-          <a class="button" href="https://github.com/Activex29164/activex_android_applications/releases?q=activex-notes-v">Get Notes</a>
+          <p class="meta" id="meta-activex-notes">Locked</p>
+          <button class="button" type="button" data-slug="activex-notes" disabled>Locked</button>
         </li>
         <li class="card" style="--accent:#0d9488">
           <img src="assets/microfinance.png" alt="" width="64" height="64">
           <h3>Activex Microfinance</h3>
           <p>Offline-first lending ledger: clients, loan schedules, payments, receipts and reports.</p>
-          <a class="button" href="https://github.com/Activex29164/activex_android_applications/releases?q=microfinance-v">Get Microfinance</a>
+          <p class="meta" id="meta-microfinance">Locked</p>
+          <button class="button" type="button" data-slug="microfinance" disabled>Locked</button>
         </li>
         <li class="card" style="--accent:#0891b2">
           <img src="assets/rh-calculator.png" alt="" width="64" height="64">
           <h3>RH Calculator</h3>
           <p>Relative humidity from dry and wet bulb readings, with pressure correction and labelled history.</p>
-          <a class="button" href="https://github.com/Activex29164/activex_android_applications/releases?q=rh-calculator-v">Get RH Calculator</a>
+          <p class="meta" id="meta-rh-calculator">Locked</p>
+          <button class="button" type="button" data-slug="rh-calculator" disabled>Locked</button>
         </li>
       </ul>
     </section>
@@ -65,7 +72,7 @@
       <h2 id="privacy">Privacy &amp; security</h2>
       <ul class="plain">
         <li>Every app asks for a PIN that you create on first launch. It is stored only on your phone, as a salted hash.</li>
-        <li>This page contains no downloads, tokens or keys. Builds live in a private repository.</li>
+        <li>This page holds no APKs, tokens or keys. Builds live in a private repository and are served only after the access code is checked.</li>
         <li>Android may ask you to allow installs from your browser or the Store the first time.</li>
       </ul>
     </section>
@@ -74,5 +81,7 @@
   <footer>
     <p class="muted">Activex &middot; personal use only</p>
   </footer>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
