@@ -1,0 +1,52 @@
+name: Publish site
+
+# Run manually: Actions tab -> "Publish site" -> Run workflow.
+# Builds the encrypted download bundle from the latest private releases and
+# deploys it to GitHub Pages. Needs the secrets listed in the private repo's
+# docs/private-hosting.md.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Test the encryption tools
+        run: npm test
+
+      - name: Build the encrypted site
+        env:
+          ACCESS_CODE: ${{ secrets.ACCESS_CODE }}
+          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          RELEASES_REPO: ${{ secrets.RELEASES_REPO }}
+        run: |
+          mkdir _site
+          cp -r index.html style.css app.js acx.js assets _site/
+          node tools/bundle.mjs --out _site
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

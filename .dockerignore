@@ -1,0 +1,7 @@
+.git
+.github
+node_modules
+_site
+apks
+*.apk
+*.acx

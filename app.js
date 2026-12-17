@@ -1,96 +1,107 @@
-(function () {
-  "use strict";
+import { checkCode, decryptStream, readableToIterable } from './acx.js';
 
-  var base = (window.ACTIVEX_DOWNLOAD_URL || "").replace(/\/+$/, "");
-  var form = document.getElementById("unlock-form");
-  var input = document.getElementById("code");
-  var status = document.getElementById("unlock-status");
-  var buttons = document.querySelectorAll("[data-slug]");
-  var code = "";
+const form = document.getElementById('unlock-form');
+const input = document.getElementById('code');
+const submit = form.querySelector('button');
+const statusEl = document.getElementById('unlock-status');
+const buttons = [...document.querySelectorAll('[data-slug]')];
 
-  function setStatus(text, isError) {
-    status.textContent = text;
-    status.className = isError ? "status error" : "status";
-  }
+let manifest = null;
+let code = ''; // kept in memory only, never stored or sent anywhere
 
-  function formatSize(bytes) {
-    if (!bytes) return "";
-    return (bytes / (1024 * 1024)).toFixed(1) + " MB";
-  }
+function setStatus(text, isError = false) {
+  statusEl.textContent = text;
+  statusEl.className = isError ? 'status error' : 'status';
+}
 
-  function download(slug) {
-    // A real form POST lets the browser stream and save the file itself.
-    // The code goes in the request body, never in the URL.
-    var f = document.createElement("form");
-    f.method = "POST";
-    f.action = base + "/download";
-    [["code", code], ["slug", slug]].forEach(function (pair) {
-      var field = document.createElement("input");
-      field.type = "hidden";
-      field.name = pair[0];
-      field.value = pair[1];
-      f.appendChild(field);
-    });
-    document.body.appendChild(f);
-    f.submit();
-    document.body.removeChild(f);
-  }
+function formatSize(bytes) {
+  return bytes ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : '';
+}
 
-  if (!base) {
-    setStatus("Downloads are not set up yet.", true);
+async function loadManifest() {
+  try {
+    const response = await fetch('manifest.json', { cache: 'no-store' });
+    if (!response.ok) throw new Error(String(response.status));
+    manifest = await response.json();
+    if (manifest.schema !== 1 || !Array.isArray(manifest.apps)) throw new Error('bad');
+  } catch {
     input.disabled = true;
-    form.querySelector("button").disabled = true;
-    return;
+    submit.disabled = true;
+    setStatus('No downloads are published yet.', true);
   }
+}
 
-  form.addEventListener("submit", function (event) {
-    event.preventDefault();
-    var attempt = input.value.trim();
-    if (!attempt) return;
-    setStatus("Checking…", false);
+async function unlock(event) {
+  event.preventDefault();
+  const attempt = input.value.trim();
+  if (!attempt || !manifest) return;
+  submit.disabled = true;
+  setStatus('Checking…');
+  try {
+    if (!(await checkCode(attempt, manifest.kdf, manifest.verify))) {
+      setStatus('Wrong access code.', true);
+      return;
+    }
+    code = attempt;
+    input.value = '';
+    const byslug = new Map(manifest.apps.map((app) => [app.slug, app]));
+    for (const button of buttons) {
+      const app = byslug.get(button.dataset.slug);
+      const meta = document.getElementById(`meta-${button.dataset.slug}`);
+      if (app) {
+        button.disabled = false;
+        button.textContent = 'Download';
+        meta.textContent = `v${app.version}${app.size ? ` · ${formatSize(app.size)}` : ''}`;
+      } else {
+        meta.textContent = 'No build published yet';
+      }
+    }
+    setStatus('Unlocked. Files are decrypted on this device.');
+  } catch {
+    setStatus('Could not check the code in this browser.', true);
+  } finally {
+    submit.disabled = false;
+  }
+}
 
-    fetch(base + "/api/releases", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code: attempt })
-    })
-      .then(function (res) {
-        return res.json().then(function (body) {
-          return { ok: res.ok, body: body };
-        });
-      })
-      .then(function (result) {
-        if (!result.ok) {
-          setStatus(result.body.error || "Could not unlock.", true);
-          return;
+async function download(button) {
+  const app = manifest.apps.find((item) => item.slug === button.dataset.slug);
+  if (!app || !code) return;
+  const label = button.textContent;
+  button.disabled = true;
+  try {
+    button.textContent = 'Downloading…';
+    const response = await fetch(app.file, { cache: 'no-store' });
+    if (!response.ok || !response.body) throw new Error('Download failed.');
+    const parts = await decryptStream(
+      readableToIterable(response.body),
+      code,
+      (done) => {
+        if (app.size) {
+          button.textContent = `Decrypting ${Math.min(100, Math.round((done / app.size) * 100))}%`;
         }
-        code = attempt;
-        input.value = "";
-        var available = {};
-        result.body.apps.forEach(function (app) {
-          available[app.slug] = app;
-        });
-        buttons.forEach(function (button) {
-          var app = available[button.dataset.slug];
-          var meta = document.getElementById("meta-" + button.dataset.slug);
-          if (app) {
-            button.disabled = false;
-            button.textContent = "Download";
-            meta.textContent = "v" + app.version + (app.size ? " · " + formatSize(app.size) : "");
-          } else {
-            meta.textContent = "No build published yet";
-          }
-        });
-        setStatus("Unlocked. Choose an app to download.", false);
-      })
-      .catch(function () {
-        setStatus("Could not reach the download service.", true);
-      });
-  });
+      },
+    );
+    const blob = new Blob(parts, { type: 'application/vnd.android.package-archive' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${app.slug}-${app.version}.apk`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    setStatus(`Saved ${app.slug}-${app.version}.apk`);
+  } catch (error) {
+    setStatus(error.message || 'Download failed.', true);
+  } finally {
+    button.disabled = false;
+    button.textContent = label;
+  }
+}
 
-  buttons.forEach(function (button) {
-    button.addEventListener("click", function () {
-      if (code) download(button.dataset.slug);
-    });
-  });
-})();
+form.addEventListener('submit', unlock);
+for (const button of buttons) {
+  button.addEventListener('click', () => download(button));
+}
+loadManifest();

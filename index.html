@@ -7,7 +7,7 @@
   <meta name="description" content="Activex Android apps for personal use: store, expenses, notes, microfinance and humidity calculator.">
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src https://*.workers.dev; form-action https://*.workers.dev; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -26,7 +26,7 @@
         <button class="button" type="submit">Unlock</button>
       </form>
       <p id="unlock-status" class="status" role="status" aria-live="polite"></p>
-      <p class="muted">The code is checked by a small download service and is never stored in this page.</p>
+      <p class="muted">Files are encrypted. Your code is used only inside this browser tab to unlock and decrypt them; it is never sent anywhere or stored.</p>
     </section>
 
     <section aria-labelledby="apps">
@@ -74,7 +74,7 @@
       <h2 id="privacy">Privacy &amp; security</h2>
       <ul class="plain">
         <li>Every app asks for a PIN that you create on first launch. It is stored only on your phone, as a salted hash.</li>
-        <li>This page holds no APKs, tokens or keys. Builds live in a private repository and are served only after the access code is checked.</li>
+        <li>This site holds no plain APKs, tokens or keys. Builds are published encrypted and can only be opened with the access code.</li>
         <li>Android may ask you to allow installs from your browser or the Store the first time.</li>
       </ul>
     </section>
@@ -83,7 +83,6 @@
   <footer>
     <p class="muted">Activex &middot; personal use only</p>
   </footer>
-  <script src="config.js"></script>
-  <script src="app.js"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>

@@ -1,9 +1,12 @@
 # activex-public-repo
 
-Static landing page for the Activex personal apps (served with GitHub Pages).
+Static landing page for the Activex personal apps, served with GitHub Pages.
 
-It contains no downloads, tokens or secrets. Release builds live in a private
-repository and are only reachable by an authorised, signed-in GitHub account.
+Downloads are published **encrypted** (AES-256-GCM) and are opened in the
+browser with an access code. This repository contains no plain APKs, tokens or
+keys.
 
-If the Worker is later served from a custom domain, update `connect-src` and
-`form-action` in the page's Content-Security-Policy meta tag in `index.html`.
+- `acx.js` – the encryption format, shared by the build tool and the browser
+- `tools/` – bundle builder and tests (`npm test`)
+- `Dockerfile` – run the builder locally
+- `.github/workflows/publish.yml` – builds and deploys the site
