@@ -197,3 +197,22 @@ footer { padding-top: 36px; padding-bottom: 44px; text-align: center; color: var
   * { transition: none !important; }
   .card:hover { transform: none; }
 }
+
+/* Password gate (the only thing visible before unlocking) */
+.gate {
+  min-height: 100vh; min-height: 100dvh;
+  display: grid; place-items: center; padding: 24px 16px;
+  background: radial-gradient(60rem 24rem at 50% -6rem, var(--glow), transparent 70%), var(--bg);
+}
+.gate-card {
+  width: 100%; max-width: 26rem; text-align: center;
+  padding: 32px 24px 24px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow);
+}
+.gate-card h1 { margin: 0 0 6px; font-size: 1.6rem; }
+.gate-card .lede { margin: 0 auto; }
+.gate-card .unlock { margin-top: 20px; }
+.gate-card .unlock .button { flex: 1 1 100%; }
+.gate-card .status { min-height: 1.5em; margin-top: 8px; }
+[hidden] { display: none !important; }

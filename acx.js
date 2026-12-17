@@ -255,3 +255,38 @@ export async function* readableToIterable(stream) {
     reader.releaseLock();
   }
 }
+
+/** Encrypts a small in-memory payload (e.g. the catalog JSON). */
+export async function encryptBytes(bytes, code, options) {
+  async function* one() {
+    yield bytes;
+  }
+  const out = [];
+  let length = 0;
+  for await (const part of encryptStream(one(), code, options)) {
+    out.push(part);
+    length += part.length;
+  }
+  const joined = new Uint8Array(length);
+  let at = 0;
+  for (const part of out) {
+    joined.set(part, at);
+    at += part.length;
+  }
+  return joined;
+}
+
+/** Decrypts an async iterable (or a single Uint8Array) into one Uint8Array. */
+export async function decryptToBytes(source, code) {
+  async function* one() {
+    yield source;
+  }
+  const parts = await decryptStream(source instanceof Uint8Array ? one() : source, code);
+  const joined = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const part of parts) {
+    joined.set(part, at);
+    at += part.length;
+  }
+  return joined;
+}

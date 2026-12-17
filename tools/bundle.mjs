@@ -1,8 +1,13 @@
 #!/usr/bin/env node
 // Builds the encrypted download bundle for the public site.
 //
-//   ACCESS_CODE=... RELEASES_TOKEN=... node tools/bundle.mjs --out _site
+//   ACCESS_CODE=... RELEASES_TOKEN=... RELEASES_REPO=owner/repo \
+//     node tools/bundle.mjs --out _site [--reuse prev] [--catalog catalog.json --icons dir]
 //   ACCESS_CODE=... node tools/bundle.mjs --out _site --from-dir ./apks
+//
+// Everything descriptive (app names, descriptions, icons, page text, versions,
+// real file names) goes into ONE encrypted catalog. The public manifest only
+// holds the key-derivation settings and a check value for the access code.
 //
 // --from-dir expects files named <slug>-<version>.apk (e.g. microfinance-1.2.0.apk).
 import { createReadStream } from 'node:fs';
@@ -12,6 +17,8 @@ import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_ITERATIONS,
   checkCode,
+  decryptToBytes,
+  encryptBytes,
   encryptStream,
   makeVerifier,
   randomBytes,
@@ -97,17 +104,49 @@ export async function loadPrevious(dir, code) {
   try {
     const manifest = JSON.parse(await readFile(path.join(dir, 'manifest.json'), 'utf8'));
     if (!(await checkCode(code, manifest.kdf, manifest.verify))) return null;
-    return { dir, manifest };
+    if (Array.isArray(manifest.apps)) {
+      return { dir, apps: manifest.apps }; // older, unencrypted catalog format
+    }
+    const bytes = new Uint8Array(await readFile(path.join(dir, manifest.catalog)));
+    const catalog = JSON.parse(new TextDecoder().decode(await decryptToBytes(bytes, code)));
+    return { dir, apps: catalog.apps };
   } catch {
     return null;
   }
 }
+
+/**
+ * Reads the private page text and per-app details. Keep this file in the
+ * private repo so nothing about the apps appears in the public source.
+ *   { view: {...}, apps: { <slug>: { name, description, accent, icon } } }
+ * Icon file names are resolved against iconsDir and embedded as base64.
+ */
+export async function loadCatalogMeta(file, iconsDir) {
+  if (!file) return { view: {}, apps: {} };
+  const meta = JSON.parse(await readFile(file, 'utf8'));
+  const apps = {};
+  for (const [slug, info] of Object.entries(meta.apps ?? {})) {
+    const entry = { ...info };
+    if (info.icon && iconsDir) {
+      const bytes = await readFile(path.join(iconsDir, path.basename(info.icon)));
+      entry.icon = { mime: 'image/png', base64: toBase64(new Uint8Array(bytes)) };
+    } else {
+      delete entry.icon;
+    }
+    apps[slug] = entry;
+  }
+  return { view: meta.view ?? {}, apps };
+}
+
+const randomName = () =>
+  Array.from(randomBytes(8), (b) => b.toString(16).padStart(2, '0')).join('');
 
 export async function buildBundle({
   code,
   outDir,
   source,
   previous = null,
+  catalogMeta = { view: {}, apps: {} },
   iterations = DEFAULT_ITERATIONS,
   chunkSize,
   now = new Date(),
@@ -120,20 +159,33 @@ export async function buildBundle({
 
   const entries = [];
   for (const app of apps) {
-    const file = `files/${app.slug}-${app.version.replace(/[^A-Za-z0-9.-]/g, "-")}.acx`;
-    const old = previous?.manifest.apps.find(
+    const info = catalogMeta.apps[app.slug] ?? {};
+    const details = {
+      slug: app.slug,
+      name: info.name ?? app.slug,
+      description: info.description ?? '',
+      accent: info.accent ?? null,
+      icon: info.icon ?? null,
+      version: app.version,
+      size: app.size ?? null,
+    };
+
+    const old = previous?.apps.find(
       (item) => item.slug === app.slug && item.version === app.version,
     );
     if (old) {
       try {
-        await copyFile(path.join(previous.dir, old.file), path.join(outDir, file));
-        entries.push({ ...old, file, size: app.size ?? old.size });
+        await copyFile(path.join(previous.dir, old.file), path.join(outDir, old.file));
+        entries.push({ ...details, encryptedSize: old.encryptedSize, file: old.file });
         console.log(`Reused ${app.slug} ${app.version}`);
         continue;
       } catch {
         // Missing file: fall through and encrypt again.
       }
     }
+
+    // Random file names so the public file list reveals nothing about the apps.
+    const file = `files/${randomName()}.acx`;
     const handle = await open(path.join(outDir, file), 'w');
     let written = 0;
     try {
@@ -144,15 +196,18 @@ export async function buildBundle({
     } finally {
       await handle.close();
     }
-    entries.push({
-      slug: app.slug,
-      version: app.version,
-      size: app.size ?? null,
-      encryptedSize: written,
-      file,
-    });
+    entries.push({ ...details, encryptedSize: written, file });
     console.log(`Encrypted ${app.slug} ${app.version} (${written} bytes)`);
   }
+
+  const catalog = { schema: 1, view: catalogMeta.view, apps: entries };
+  await writeFile(
+    path.join(outDir, 'catalog.acx'),
+    await encryptBytes(new TextEncoder().encode(JSON.stringify(catalog)), code, {
+      iterations,
+      chunkSize,
+    }),
+  );
 
   const salt = randomBytes(16);
   const manifest = {
@@ -160,10 +215,10 @@ export async function buildBundle({
     generatedAt: now.toISOString(),
     kdf: { name: 'PBKDF2-SHA256', iterations },
     verify: { salt: toBase64(salt), hash: await makeVerifier(code, salt, iterations) },
-    apps: entries,
+    catalog: 'catalog.acx',
   };
   await writeFile(path.join(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2));
-  return manifest;
+  return { manifest, catalog };
 }
 
 function arg(name) {
@@ -187,8 +242,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   try {
     const code = process.env.ACCESS_CODE;
     const previous = await loadPrevious(arg('reuse'), code);
-    const manifest = await buildBundle({ code, outDir, source, previous });
-    console.log(`Done: ${manifest.apps.length} app(s) in ${outDir}`);
+    const catalogMeta = await loadCatalogMeta(arg('catalog'), arg('icons'));
+    const { catalog } = await buildBundle({ code, outDir, source, previous, catalogMeta });
+    console.log(`Done: ${catalog.apps.length} app(s) in ${outDir}`);
   } catch (error) {
     console.error(`Error: ${error.message}`);
     process.exit(1);

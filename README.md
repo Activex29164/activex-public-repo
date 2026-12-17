@@ -1,12 +1,14 @@
 # activex-public-repo
 
-Static landing page for the Activex personal apps, served with GitHub Pages.
+Source for a password-gated download page, served with GitHub Pages.
 
-Downloads are published **encrypted** (AES-256-GCM) and are opened in the
-browser with an access code. This repository contains no plain APKs, tokens or
-keys.
+The public page shows only a lock screen. Everything else (page text, app
+details, icons, versions, file names) and the downloads themselves are
+encrypted with AES-256-GCM and are unlocked in the browser with an access code.
+This repository contains no app details, plain APKs, tokens or keys.
 
-- `acx.js` – the encryption format, shared by the build tool and the browser
-- `tools/` – bundle builder and tests (`npm test`)
-- `Dockerfile` – run the builder locally
-- The site is built and pushed to the `site` branch by a workflow in the private repo
+- `acx.js` - the encryption format, shared by the build tool and the browser
+- `tools/` - bundle builder and tests (`npm test`)
+- `Dockerfile` - run the builder locally
+- The site is built and pushed to the `site` branch by a workflow in a private repo,
+  which also supplies the catalog (page text and app details) and icons.

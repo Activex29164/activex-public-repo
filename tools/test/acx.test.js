@@ -106,3 +106,11 @@ test('verifier accepts the right code only', async () => {
   assert.equal(await checkCode('', kdf, verify), false);
   assert.deepEqual(fromBase64(toBase64(salt)), salt);
 });
+
+test('small payloads round-trip with encryptBytes/decryptToBytes', async () => {
+  const { encryptBytes, decryptToBytes } = await import('../../acx.js');
+  const payload = new TextEncoder().encode(JSON.stringify({ hello: 'catalog', n: 1 }));
+  const sealed = await encryptBytes(payload, CODE, FAST);
+  assert.deepEqual(await decryptToBytes(sealed, CODE), payload);
+  await assert.rejects(decryptToBytes(sealed, 'wrong-wrong-wrong-wrong-1'), /Wrong access code/);
+});

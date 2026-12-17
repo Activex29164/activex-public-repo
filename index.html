@@ -3,114 +3,32 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Activex Apps</title>
-  <meta name="description" content="Activex Android apps for personal use: store, expenses, notes, microfinance and humidity calculator.">
+  <title>Private downloads</title>
+  <meta name="description" content="Private downloads. Access code required.">
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
   <meta name="color-scheme" content="light dark">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' blob:; style-src 'self'; script-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <a class="skip" href="#unlock">Skip to downloads</a>
-
-  <header class="hero">
-    <div class="hero-inner">
+  <main id="gate" class="gate">
+    <div class="gate-card">
       <div class="mark" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.2" fill="currentColor" stroke="none"/></svg>
       </div>
-      <h1>Activex Apps</h1>
-      <p class="tagline">A small set of Android apps, built for personal use.</p>
-      <ul class="badges" aria-label="Highlights">
-        <li>Encrypted downloads</li>
-        <li>PIN-locked</li>
-        <li>Works offline</li>
-      </ul>
-    </div>
-  </header>
-
-  <main>
-    <section class="panel" id="unlock" aria-labelledby="unlock-title">
-      <h2 id="unlock-title">Unlock downloads</h2>
-      <p class="lede">Enter your access code. Files are decrypted on this device, so the code never leaves this browser tab.</p>
+      <h1>Private downloads</h1>
+      <p class="lede">Enter your access code to continue.</p>
       <form id="unlock-form" class="unlock" autocomplete="off">
         <label for="code" class="sr">Access code</label>
-        <input id="code" name="code" type="password" placeholder="Access code" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+        <input id="code" name="code" type="password" placeholder="Access code" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus required>
         <button class="button" type="submit">Unlock</button>
       </form>
       <p id="unlock-status" class="status" role="status" aria-live="polite"></p>
-      <ol class="steps">
-        <li><span>1</span><div>Unlock with your code</div></li>
-        <li><span>2</span><div>Install <strong>Activex Store</strong> first</div></li>
-        <li><span>3</span><div>Open it, activate, set a PIN</div></li>
-      </ol>
-    </section>
-
-    <section aria-labelledby="apps">
-      <h2 id="apps" class="section-title">Apps</h2>
-      <ul class="grid">
-        <li class="card c-store">
-          <img src="assets/activex-store.png" alt="" width="56" height="56">
-          <h3>Activex Store</h3>
-          <p>Private app catalog. Installs and updates the other apps, and shows when a newer version is ready.</p>
-          <div class="card-foot">
-            <p class="meta" id="meta-activex-store">Encrypted</p>
-            <button class="button" type="button" data-slug="activex-store" disabled>Locked</button>
-          </div>
-        </li>
-        <li class="card c-expenses">
-          <img src="assets/expenses.png" alt="" width="56" height="56">
-          <h3>Activex Expenses</h3>
-          <p>Track personal and shared spending, search entries, and export to CSV.</p>
-          <div class="card-foot">
-            <p class="meta" id="meta-activex-expenses">Encrypted</p>
-            <button class="button" type="button" data-slug="activex-expenses" disabled>Locked</button>
-          </div>
-        </li>
-        <li class="card c-notes">
-          <img src="assets/notes.png" alt="" width="56" height="56">
-          <h3>Activex Notes</h3>
-          <p>Notes with images, workspaces, search and pinning. Works offline and syncs when online.</p>
-          <div class="card-foot">
-            <p class="meta" id="meta-activex-notes">Encrypted</p>
-            <button class="button" type="button" data-slug="activex-notes" disabled>Locked</button>
-          </div>
-        </li>
-        <li class="card c-micro">
-          <img src="assets/microfinance.png" alt="" width="56" height="56">
-          <h3>Activex Microfinance</h3>
-          <p>Offline-first lending ledger: clients, loan schedules, payments, receipts and reports.</p>
-          <div class="card-foot">
-            <p class="meta" id="meta-microfinance">Encrypted</p>
-            <button class="button" type="button" data-slug="microfinance" disabled>Locked</button>
-          </div>
-        </li>
-        <li class="card c-rh">
-          <img src="assets/rh-calculator.png" alt="" width="56" height="56">
-          <h3>RH Calculator</h3>
-          <p>Relative humidity from dry and wet bulb readings, with pressure correction and labelled history.</p>
-          <div class="card-foot">
-            <p class="meta" id="meta-rh-calculator">Encrypted</p>
-            <button class="button" type="button" data-slug="rh-calculator" disabled>Locked</button>
-          </div>
-        </li>
-      </ul>
-    </section>
-
-    <section aria-labelledby="privacy">
-      <h2 id="privacy" class="section-title">Privacy &amp; security</h2>
-      <ul class="tiles">
-        <li><strong>Encrypted at rest</strong><span>Builds are published as AES-256 encrypted files. This site holds no plain APKs, tokens or keys.</span></li>
-        <li><strong>Your device only</strong><span>The access code is checked and used in your browser or app. It is never sent anywhere or stored.</span></li>
-        <li><strong>PIN on every app</strong><span>Each app asks for a PIN you create on first launch, kept on your phone as a salted hash.</span></li>
-      </ul>
-      <p class="note">Android may ask you to allow installs from your browser or the Store the first time.</p>
-    </section>
+    </div>
   </main>
 
-  <footer>
-    <p>Activex &middot; personal use only</p>
-  </footer>
+  <div id="app" hidden></div>
   <script type="module" src="app.js"></script>
 </body>
 </html>

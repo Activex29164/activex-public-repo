@@ -1,10 +1,16 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { checkCode, decryptStream, fromBase64, readableToIterable } from '../../acx.js';
-import { buildBundle, directorySource, githubSource } from '../bundle.mjs';
+import { checkCode, decryptToBytes } from '../../acx.js';
+import {
+  buildBundle,
+  directorySource,
+  githubSource,
+  loadCatalogMeta,
+  loadPrevious,
+} from '../bundle.mjs';
 import { pickLatestApks } from '../lib/releases.js';
 
 const CODE = 'Zk4M7q-Rt92xw-Hb6nPd-Yc3Lv8';
@@ -17,48 +23,99 @@ async function* one(bytes) {
 const memorySource = (apps) => async () =>
   apps.map((a) => ({ ...a, open: async () => one(a.bytes), size: a.bytes.length }));
 
-async function openBundle(dir, manifest, index = 0) {
-  const entry = manifest.apps[index];
-  const bytes = new Uint8Array(await readFile(path.join(dir, entry.file)));
-  const parts = await decryptStream(one(bytes), CODE);
-  return Buffer.concat(parts);
+const tmp = (prefix) => mkdtemp(path.join(tmpdir(), prefix));
+
+async function decryptFile(file, code = CODE) {
+  return decryptToBytes(new Uint8Array(await readFile(file)), code);
 }
 
+async function readCatalog(dir) {
+  const manifest = JSON.parse(await readFile(path.join(dir, 'manifest.json'), 'utf8'));
+  const bytes = await decryptFile(path.join(dir, manifest.catalog));
+  return { manifest, catalog: JSON.parse(new TextDecoder().decode(bytes)) };
+}
+
+const META = {
+  view: { tagline: 'Private tagline', steps: ['one', 'two'] },
+  apps: {
+    microfinance: { name: 'Secret Lender', description: 'Hidden description', accent: '#0d9488' },
+  },
+};
+
 test('bundles, verifies and decrypts what it wrote', async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), 'bundle-'));
+  const dir = await tmp('bundle-');
   const apk = Buffer.from('PK-fake-apk-'.repeat(50));
-  const manifest = await buildBundle({
+  const { manifest, catalog } = await buildBundle({
     code: CODE,
     outDir: dir,
     source: memorySource([{ slug: 'microfinance', version: '1.2.0', name: 'm.apk', bytes: apk }]),
+    catalogMeta: META,
     ...FAST,
   });
 
-  assert.equal(manifest.apps[0].file, 'files/microfinance-1.2.0.acx');
-  assert.equal(manifest.apps[0].size, apk.length);
   assert.ok(await checkCode(CODE, manifest.kdf, manifest.verify));
   assert.equal(await checkCode('wrong-wrong-wrong-wrong-1', manifest.kdf, manifest.verify), false);
-  assert.deepEqual(await openBundle(dir, manifest), apk);
 
-  const onDisk = JSON.parse(await readFile(path.join(dir, 'manifest.json'), 'utf8'));
-  assert.equal(JSON.stringify(onDisk).includes(CODE), false);
-  const raw = await readFile(path.join(dir, manifest.apps[0].file));
-  assert.equal(raw.includes('fake-apk'), false);
+  const entry = catalog.apps[0];
+  assert.equal(entry.name, 'Secret Lender');
+  assert.equal(entry.version, '1.2.0');
+  assert.equal(entry.size, apk.length);
+  assert.deepEqual(Buffer.from(await decryptFile(path.join(dir, entry.file))), apk);
+});
+
+test('the public files reveal nothing about the apps or the code', async () => {
+  const dir = await tmp('private-');
+  await buildBundle({
+    code: CODE,
+    outDir: dir,
+    source: memorySource([
+      { slug: 'microfinance', version: '1.2.0', name: 'm.apk', bytes: Buffer.from('SECRET-APK-BYTES'.repeat(20)) },
+    ]),
+    catalogMeta: META,
+    ...FAST,
+  });
+
+  const names = [
+    'manifest.json',
+    'catalog.acx',
+    ...(await readdir(path.join(dir, 'files'))).map((f) => `files/${f}`),
+  ];
+  for (const name of names) {
+    const raw = Buffer.from(await readFile(path.join(dir, name)));
+    for (const secret of ['Secret Lender', 'Hidden description', 'Private tagline', 'microfinance', CODE, 'SECRET-APK']) {
+      assert.equal(raw.includes(secret), false, `${name} leaks "${secret}"`);
+    }
+  }
+  // File names are random, not <slug>-<version>.
+  const files = await readdir(path.join(dir, 'files'));
+  assert.equal(files.length, 1);
+  assert.match(files[0], /^[0-9a-f]{16}\.acx$/);
+
+  const manifest = JSON.parse(await readFile(path.join(dir, 'manifest.json'), 'utf8'));
+  assert.deepEqual(Object.keys(manifest).sort(), ['catalog', 'generatedAt', 'kdf', 'schema', 'verify']);
+});
+
+test('the catalog cannot be opened with the wrong code', async () => {
+  const dir = await tmp('wrong-');
+  await buildBundle({
+    code: CODE,
+    outDir: dir,
+    source: memorySource([]),
+    catalogMeta: META,
+    ...FAST,
+  });
+  await assert.rejects(decryptFile(path.join(dir, 'catalog.acx'), 'another-wrong-code-12345'), /Wrong access code/);
 });
 
 test('refuses a short access code', async () => {
   await assert.rejects(
-    buildBundle({ code: 'short', outDir: tmpdirSync(), source: memorySource([]), ...FAST }),
+    buildBundle({ code: 'short', outDir: path.join(tmpdir(), 'unused-bundle'), source: memorySource([]), ...FAST }),
     /at least 20/,
   );
 });
 
-function tmpdirSync() {
-  return path.join(tmpdir(), 'unused-bundle');
-}
-
 test('directory source picks the newest version per app', async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), 'apks-'));
+  const dir = await tmp('apks-');
   for (const n of ['activex-notes-1.2.0.apk', 'activex-notes-1.10.0.apk', 'rh-calculator-1.0.0.apk', 'evil-1.0.0.apk', 'readme.txt']) {
     await writeFile(path.join(dir, n), 'x');
   }
@@ -101,48 +158,65 @@ test('release picking ignores unknown slugs, drafts and non-APK assets', () => {
 });
 
 test('unchanged apps are reused only while the same code still opens them', async () => {
-  const { loadPrevious } = await import('../bundle.mjs');
-  const first = await mkdtemp(path.join(tmpdir(), 'first-'));
+  const first = await tmp('first-');
   const apk = Buffer.from('APK-v1-'.repeat(40));
   const apps = [{ slug: 'activex-notes', version: '1.0.0', name: 'n.apk', bytes: apk }];
-  await buildBundle({ code: CODE, outDir: first, source: memorySource(apps), ...FAST });
-  const before = await readFile(path.join(first, 'files/activex-notes-1.0.0.acx'));
+  const built = await buildBundle({ code: CODE, outDir: first, source: memorySource(apps), ...FAST });
+  const oldFile = built.catalog.apps[0].file;
+  const before = await readFile(path.join(first, oldFile));
 
-  // Same code, same version: the exact same ciphertext is copied.
+  // Same code, same version: the exact same ciphertext (and file name) is kept.
   const previous = await loadPrevious(first, CODE);
   assert.ok(previous);
-  const second = await mkdtemp(path.join(tmpdir(), 'second-'));
-  const manifest = await buildBundle({
-    code: CODE, outDir: second, source: memorySource(apps), previous, ...FAST,
+  const second = await tmp('second-');
+  const again = await buildBundle({
+    code: CODE, outDir: second, source: memorySource(apps), previous, catalogMeta: META, ...FAST,
   });
-  assert.deepEqual(await readFile(path.join(second, 'files/activex-notes-1.0.0.acx')), before);
-  assert.equal(manifest.apps.length, 1);
+  assert.equal(again.catalog.apps[0].file, oldFile);
+  assert.deepEqual(await readFile(path.join(second, oldFile)), before);
 
-  // A new version is encrypted fresh; the old one is not carried over.
-  const third = await mkdtemp(path.join(tmpdir(), 'third-'));
+  // A new version is encrypted fresh under a new random name.
+  const third = await tmp('third-');
   const next = await buildBundle({
     code: CODE, outDir: third, previous, ...FAST,
     source: memorySource([{ ...apps[0], version: '1.1.0' }]),
   });
-  assert.deepEqual(next.apps.map((a) => a.version), ['1.1.0']);
+  assert.deepEqual(next.catalog.apps.map((a) => a.version), ['1.1.0']);
+  assert.notEqual(next.catalog.apps[0].file, oldFile);
 
-  // After a code change nothing is reused.
+  // After a code change, or with no/invalid previous site, nothing is reused.
   assert.equal(await loadPrevious(first, 'a-completely-different-code-1'), null);
   assert.equal(await loadPrevious(path.join(first, 'nope'), CODE), null);
   assert.equal(await loadPrevious(undefined, CODE), null);
 });
 
-test('build numbers in versions give URL-safe file names', async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), 'plus-'));
-  const manifest = await buildBundle({
-    code: CODE,
-    outDir: dir,
-    source: memorySource([
-      { slug: 'microfinance', version: '0.1.0+33', name: 'm.apk', bytes: Buffer.from('x'.repeat(20)) },
-    ]),
-    ...FAST,
-  });
-  assert.equal(manifest.apps[0].version, '0.1.0+33');
-  assert.equal(manifest.apps[0].file, 'files/microfinance-0.1.0-33.acx');
-  assert.deepEqual(await openBundle(dir, manifest), Buffer.from('x'.repeat(20)));
+test('loadCatalogMeta embeds icons and tolerates a missing file', async () => {
+  const dir = await tmp('meta-');
+  await writeFile(path.join(dir, 'icon.png'), Buffer.from([137, 80, 78, 71]));
+  await writeFile(
+    path.join(dir, 'catalog.json'),
+    JSON.stringify({ view: { tagline: 't' }, apps: { microfinance: { name: 'M', icon: 'icon.png' } } }),
+  );
+  const meta = await loadCatalogMeta(path.join(dir, 'catalog.json'), dir);
+  assert.equal(meta.view.tagline, 't');
+  assert.equal(meta.apps.microfinance.icon.mime, 'image/png');
+  assert.equal(meta.apps.microfinance.icon.base64, 'iVBORw==');
+  assert.deepEqual(await loadCatalogMeta(undefined, undefined), { view: {}, apps: {} });
+});
+
+test('an older bundle with an inline app list can still be reused', async () => {
+  const { makeVerifier, randomBytes, toBase64 } = await import('../../acx.js');
+  const dir = await tmp('legacy-');
+  const salt = randomBytes(16);
+  await writeFile(
+    path.join(dir, 'manifest.json'),
+    JSON.stringify({
+      schema: 1,
+      kdf: { iterations: 1000 },
+      verify: { salt: toBase64(salt), hash: await makeVerifier(CODE, salt, 1000) },
+      apps: [{ slug: 'activex-notes', version: '1.0.0', file: 'files/old.acx' }],
+    }),
+  );
+  const previous = await loadPrevious(dir, CODE);
+  assert.equal(previous.apps[0].file, 'files/old.acx');
 });
