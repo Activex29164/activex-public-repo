@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "generatedAt": "2026-12-17T19:20:39.504Z",
+  "kdf": {
+    "name": "PBKDF2-SHA256",
+    "iterations": 600000
+  },
+  "verify": {
+    "salt": "7RFPX5GsGMQUnnvQtTwg2A==",
+    "hash": "mQreMDH4n/lV73nZsVkbPqNcvnpNf0SS/Us2tWpYA00="
+  },
+  "catalog": "catalog.acx"
+}
