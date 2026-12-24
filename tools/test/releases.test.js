@@ -27,3 +27,16 @@ test('the newest build wins regardless of release order', () => {
     version: '0.1.0+33',
   });
 });
+
+test('Ghar Guide releases are included in the store app list', () => {
+  const picked = pickLatestApks([
+    {
+      tag_name: 'ghar-guide-v1.0.0+42',
+      prerelease: false,
+      assets: [{ id: 42, name: 'ghar-guide-1.0.0.apk', size: 100 }],
+    },
+  ]);
+  assert.deepEqual(picked.map(({ slug, version }) => ({ slug, version })), [
+    { slug: 'ghar-guide', version: '1.0.0+42' },
+  ]);
+});

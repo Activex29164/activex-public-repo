@@ -5,6 +5,7 @@ export const APP_SLUGS = [
   'activex-notes',
   'microfinance',
   'rh-calculator',
+  'ghar-guide',
 ];
 
 /** "activex-store-v1.2.3" -> { slug: "activex-store", version: "1.2.3" } */
